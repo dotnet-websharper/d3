@@ -1,9 +1,9 @@
 import Runtime from "./WebSharper.Core.JavaScript/Runtime.js"
 Runtime.ScriptBasePath="/Scripts/";
-import { CreateFuncWithArgs, Iter as Iter_1, Create as Create_1, Lazy, SetOptional, Iterate, GetOptional } from "./WebSharper.Core.JavaScript/Runtime.js"
+import { CreateFuncWithArgs, Each, Create as Create_1, IdentityHash, Lazy, IteratorOf, SetOptional, EnumerableOf, Iterate, GetOptional } from "./WebSharper.Core.JavaScript/Runtime.js"
 import * as _1 from "d3"
 function isIDisposable(x){
-  return"Dispose"in x;
+  return x!==null&&"Dispose"in x;
 }
 function Main(){
   All().Show();
@@ -30,9 +30,9 @@ class Set {
   static Create(ss){
     const l=FSharpList.Cons(void 0, void 0);
     let last=l;
-    for(const m of Iter_1(ss)){
+    for(const m of Each(ss)){
       const xs=m.$0;
-      for(const x of Iter_1(xs)){
+      for(const x of Each(xs)){
         const c=FSharpList.Cons(x, void 0);
         last.$1=c;
         last=c;
@@ -69,19 +69,18 @@ function Equals(a, b){
       else if(a instanceof Array&&b instanceof Array)return arrayEquals(a, b);
       else if(a instanceof Date&&b instanceof Date)return dateEquals(a, b);
       else if(typeof a.comparedTo=="function"&&typeof b.comparedTo=="function")return a.comparedTo(b)===0;
+      else if(a instanceof Error&&(a.constructor!==b.constructor||a.constructor===Error||a.message!==b.message))return false;
       else {
-        let k;
         let eqR=true;
-        for(var k_2 in a)if(((k_3) => {
-          eqR=!a.hasOwnProperty(k_3)||b.hasOwnProperty(k_3)&&Equals(a[k_3], b[k_3]);
+        for(const k in a)if(((k_1) => {
+          eqR=!a.hasOwnProperty(k_1)||b.hasOwnProperty(k_1)&&Equals(a[k_1], b[k_1]);
           return!eqR;
-        })(k_2))break;
+        })(k))break;
         if(eqR){
-          let k_1;
-          for(var k_3 in b)if(((k_4) => {
-            eqR=!b.hasOwnProperty(k_4)||a.hasOwnProperty(k_4);
+          for(const k_1 in b)if(((k_2) => {
+            eqR=!b.hasOwnProperty(k_2)||a.hasOwnProperty(k_2);
             return!eqR;
-          })(k_3))break;
+          })(k_1))break;
         }
         return eqR;
       }
@@ -127,12 +126,11 @@ function hashArray(o){
 function hashObject(o){
   if("GetHashCode"in o)return o.GetHashCode();
   else {
-    let k;
     let h=0;
-    for(var k_1 in o)if(((key) => {
+    for(const k in o)if(((key) => {
       h=hashMix(hashMix(h, hashString(key)), Hash(o[key]));
       return false;
-    })(k_1))break;
+    })(k))break;
     return h;
   }
 }
@@ -154,12 +152,10 @@ function Compare(a, b){
         else if(a instanceof Date&&b instanceof Date)return compareDates(a, b);
         else if(typeof a.comparedTo=="function"&&typeof b.comparedTo=="function")return a.comparedTo(b);
         else {
-          let k;
           let cmp=0;
-          for(var k_2 in a)if(((k_3) =>!a.hasOwnProperty(k_3)?false:!b.hasOwnProperty(k_3)?(cmp=1,true):(cmp=Compare(a[k_3], b[k_3]),cmp!==0))(k_2))break;
+          for(const k in a)if(((k_1) =>!a.hasOwnProperty(k_1)?false:!b.hasOwnProperty(k_1)?(cmp=1,true):(cmp=Compare(a[k_1], b[k_1]),cmp!==0))(k))break;
           if(cmp===0){
-            let k_1;
-            for(var k_3 in b)if(((k_4) =>!b.hasOwnProperty(k_4)?false:!a.hasOwnProperty(k_4)&&(cmp=-1,true))(k_3))break;
+            for(const k_1 in b)if(((k_2) =>!b.hasOwnProperty(k_2)?false:!a.hasOwnProperty(k_2)&&(cmp=-1,true))(k_1))break;
           }
           return cmp;
         }
@@ -301,7 +297,7 @@ class Object_1 {
     return this===obj;
   }
   GetHashCode(){
-    return -1;
+    return IdentityHash(this);
   }
 }
 class attr extends Object_1 { }
@@ -382,6 +378,9 @@ class FSharpList {
       return m.$==0?false:(e.c=m.$0,e.s=m.$1,true);
     }, void 0);
   }
+  [Symbol.iterator](){
+    return IteratorOf(this.GetEnumerator());
+  }
   $;
   $0;
   $1;
@@ -401,17 +400,7 @@ function op_PlusPlus(a, b){
 }
 function NewFromSeq(fields){
   const r={};
-  const e=Get(fields);
-  try {
-    while(e.MoveNext())
-      {
-        const f=e.Current;
-        r[f[0]]=f[1];
-      }
-  }
-  finally {
-    if(typeof e=="object"&&isIDisposable(e))e.Dispose();
-  }
+  for(const f of Each(fields))r[f[0]]=f[1];
   return r;
 }
 class Attr {
@@ -604,7 +593,7 @@ function PrepareTemplateStrict(baseName, name, fakeroot, prepareLocalTemplate){
           if(_2!==null){
             const next=_2.nextSibling;
             if(Equals(_2.nodeType, Node.TEXT_NODE))convertTextNode(_2);
-            else Equals(_2.nodeType, Node.ELEMENT_NODE)?convertElement(_2):void 0;
+            else if(Equals(_2.nodeType, Node.ELEMENT_NODE))convertElement(_2);
             _2=next;
           }
           else return;
@@ -677,8 +666,7 @@ function PrepareTemplateStrict(baseName, name, fakeroot, prepareLocalTemplate){
     };
     foreachNotPreserved(instance, "[ws-attr-holes]", (e) => {
       const holeAttrs=SplitChars(e.getAttribute("ws-attr-holes"), [" "], 1);
-      for(let i=0, _2=holeAttrs.length-1|0;i<=_2;i++){
-        const attrName=get(holeAttrs, i);
+      for(const attrName of holeAttrs){
         const this_1=new RegExp("\\${"+name_2+"}", "ig");
         const str=e.getAttribute(attrName);
         const newSubStr=fillWith.textContent;
@@ -955,13 +943,11 @@ function ParseHTMLIntoFakeRoot(elem){
     root.innerHTML=p[1]+elem.replace(rxhtmlTag(), "<$1></$2>")+p[2];
     function unwrap(elt, a){
       while(true)
-        {
-          if(a===0)return elt;
-          else {
-            const i=a;
-            elt=elt.lastChild;
-            a=i-1|0;
-          }
+        if(a===0)return elt;
+        else {
+          const i=a;
+          elt=elt.lastChild;
+          a=i-1|0;
         }
     }
     return unwrap(root, p[0]);
@@ -1124,16 +1110,21 @@ function mapi_1(f, arr){
   for(let i=0, _2=arr.length-1|0;i<=_2;i++)y[i]=f(i, arr[i]);
   return y;
 }
-function pick(f, arr){
-  const m=tryPick(f, arr);
-  if(m==null)throw new KeyNotFoundException(null);
-  else return m.$0;
-}
 function foldBack(f, arr, zero){
   let acc=zero;
   const len=arr.length;
   for(let i=1, _2=len;i<=_2;i++)acc=f(arr[len-i|0], acc);
   return acc;
+}
+function tryFind(f, arr){
+  let res=null;
+  let i=0;
+  while(i<arr.length&&res==null)
+    {
+      f(arr[i])?res=Some(arr[i]):void 0;
+      i=i+1|0;
+    }
+  return res;
 }
 function choose(f, arr){
   const q=[];
@@ -1168,18 +1159,17 @@ class Dictionary extends Object_1 {
   equals;
   hash;
   count;
+  version;
   data;
   set_Item(k, v){
     this.set(k, v);
   }
   ContainsKey(k){
-    const h=this.hash(k);
-    const d=this.data.get(h);
+    const d=this.data.get(this.hash(k));
     return d==null?false:exists((a) => this.equals.apply(null, [(KeyValue(a))[0], k]), d);
   }
   TryGetValue(k, res){
-    const h=this.hash(k);
-    const d=this.data.get(h);
+    const d=this.data.get(this.hash(k));
     if(d==null)return false;
     else {
       const v=tryPick((a) => {
@@ -1200,12 +1190,14 @@ class Dictionary extends Object_1 {
     const d=this.data.get(h);
     if(d==null){
       this.count=this.count+1|0;
+      this.version=this.version+1|0;
       this.data.set(h, new Array({K:k, V:v}));
     }
     else {
       const m=tryFindIndex((a) => this.equals.apply(null, [(KeyValue(a))[0], k]), d);
       if(m==null){
         this.count=this.count+1|0;
+        this.version=this.version+1|0;
         d.push({K:k, V:v});
       }
       else {
@@ -1227,29 +1219,36 @@ class Dictionary extends Object_1 {
     return this.get(k);
   }
   GetEnumerator(){
-    const m=this.data;
-    return Get0(Array.prototype.concat.apply([], Array.from(m.values())));
+    return new BucketsEnumerator(this.data, (_2, _3) => _2.K===_3.K, () => this.version);
   }
   add(k, v){
     const h=this.hash(k);
     const d=this.data.get(h);
     if(d==null){
       this.count=this.count+1|0;
+      this.version=this.version+1|0;
       this.data.set(h, new Array({K:k, V:v}));
     }
     else {
       exists((a) => this.equals.apply(null, [(KeyValue(a))[0], k]), d)?alreadyAdded():void 0;
       this.count=this.count+1|0;
+      this.version=this.version+1|0;
       d.push({K:k, V:v});
     }
   }
   get(k){
-    const h=this.hash(k);
-    const d=this.data.get(h);
-    return d==null?notPresent():pick((a) => {
-      const a_1=KeyValue(a);
-      return this.equals.apply(null, [a_1[0], k])?Some(a_1[1]):null;
-    }, d);
+    const d=this.data.get(this.hash(k));
+    if(d==null)return notPresent(k);
+    else {
+      const m=tryPick((a) => {
+        const a_1=KeyValue(a);
+        return this.equals.apply(null, [a_1[0], k])?Some(a_1[1]):null;
+      }, d);
+      return m==null?notPresent(k):m.$0;
+    }
+  }
+  [Symbol.iterator](){
+    return IteratorOf(this.GetEnumerator());
   }
   constructor(i, init_2, equals, hash){
     if(i=="New"){
@@ -1261,18 +1260,9 @@ class Dictionary extends Object_1 {
     this.equals=equals;
     this.hash=hash;
     this.count=0;
+    this.version=0;
     this.data=new Map();
-    const e=Get(init_2);
-    try {
-      while(e.MoveNext())
-        {
-          const x=e.Current;
-          this.add(x.K, x.V);
-        }
-    }
-    finally {
-      if(typeof e=="object"&&isIDisposable(e))e.Dispose();
-    }
+    for(const x of Each(init_2))this.add(x.K, x.V);
   }
 }
 let _c_1=Lazy((_i) => class $StartupCode_Circles {
@@ -1301,6 +1291,47 @@ let _c_2=Lazy((_i) => class $StartupCode_WorldTour {
     }).Create();
   }
 });
+function Get(x){
+  return x instanceof Array?ArrayEnumerator(x):Equals(typeof x, "string")?StringEnumerator(x):x.GetEnumerator();
+}
+function ArrayEnumerator(s){
+  return new T(0, null, (e) => {
+    const i=e.s;
+    return i<s.length&&(e.c=get(s, i),e.s=i+1|0,true);
+  }, void 0);
+}
+function StringEnumerator(s){
+  return new T(0, null, (e) => {
+    const i=e.s;
+    return i<s.length&&(e.c=s[i],e.s=i+1|0,true);
+  }, void 0);
+}
+class T extends Object_1 {
+  s;
+  c;
+  n;
+  d;
+  e;
+  MoveNext(){
+    const m=this.n(this);
+    this.e=m?1:2;
+    return m;
+  }
+  get Current(){
+    return this.e===1?this.c:NoCurrent(this.e===2);
+  }
+  Dispose(){
+    if(this.d)this.d(this);
+  }
+  constructor(s, c, n, d){
+    super();
+    this.s=s;
+    this.c=c;
+    this.n=n;
+    this.d=d;
+    this.e=0;
+  }
+}
 function Map2Unit_1(sn1, sn2){
   const _2=sn1.s;
   const _3=sn2.s;
@@ -1436,24 +1467,6 @@ class DocElemNode {
     return Create_1(DocElemNode, _2);
   }
 }
-function Get(x){
-  return x instanceof Array?ArrayEnumerator(x):Equals(typeof x, "string")?StringEnumerator(x):x.GetEnumerator();
-}
-function ArrayEnumerator(s){
-  return new T(0, null, (e) => {
-    const i=e.s;
-    return i<s.length&&(e.c=get(s, i),e.s=i+1|0,true);
-  }, void 0);
-}
-function StringEnumerator(s){
-  return new T(0, null, (e) => {
-    const i=e.s;
-    return i<s.length&&(e.c=s[i],e.s=i+1|0,true);
-  }, void 0);
-}
-function Get0(x){
-  return x instanceof Array?ArrayEnumerator(x):Equals(typeof x, "string")?StringEnumerator(x):"GetEnumerator0"in x?x.GetEnumerator0():x.GetEnumerator();
-}
 let _c_3=Lazy((_i) => class $StartupCode_Templates {
   static {
     _c_3=_i(this);
@@ -1476,6 +1489,7 @@ class HashSet extends Object_1 {
   hash;
   data;
   count;
+  version;
   SAdd(item){
     return this.add(item);
   }
@@ -1486,7 +1500,7 @@ class HashSet extends Object_1 {
   add(item){
     const h=this.hash(item);
     const arr=this.data.get(h);
-    return arr==null?(this.data.set(h, [item]),this.count=this.count+1|0,true):this.arrContains(item, arr)?false:(arr.push(item),this.count=this.count+1|0,true);
+    return arr==null?(this.data.set(h, [item]),this.count=this.count+1|0,this.version=this.version+1|0,true):this.arrContains(item, arr)?false:(arr.push(item),this.count=this.count+1|0,this.version=this.version+1|0,true);
   }
   arrContains(item, arr){
     let c=true;
@@ -1498,26 +1512,17 @@ class HashSet extends Object_1 {
     return!c;
   }
   GetEnumerator(){
-    const m=this.data;
-    return Get(Array.prototype.concat.apply([], Array.from(m.values())));
+    return new BucketsEnumerator(this.data, (_2, _3) => _2===_3, () => this.version);
   }
   ExceptWith(xs){
-    const e=Get(xs);
-    try {
-      while(e.MoveNext())
-        this.Remove(e.Current);
-    }
-    finally {
-      if(typeof e=="object"&&isIDisposable(e))e.Dispose();
-    }
+    for(const item of Each(xs))this.Remove(item);
   }
   get Count(){
     return this.count;
   }
   IntersectWith(xs){
     const other=new HashSet("Init", xs, this.equals, this.hash);
-    const m=this.data;
-    const all=Array.prototype.concat.apply([], Array.from(m.values()));
+    const all=Array.prototype.concat.apply([], Array.from(this.data.values()));
     for(let i=0, _2=all.length-1|0;i<=_2;i++){
       const item=all[i];
       if(!other.Contains(item))this.Remove(item);
@@ -1529,8 +1534,7 @@ class HashSet extends Object_1 {
     return arr==null?false:this.arrRemove(item, arr)&&(this.count=this.count-1|0,arr.length===0?this.data["delete"](h):void 0,true);
   }
   CopyTo(arr, index){
-    const m=this.data;
-    const all=Array.prototype.concat.apply([], Array.from(m.values()));
+    const all=Array.prototype.concat.apply([], Array.from(this.data.values()));
     for(let i=0, _2=all.length-1|0;i<=_2;i++)set(arr, i+index|0, all[i]);
   }
   arrRemove(item, arr){
@@ -1544,6 +1548,9 @@ class HashSet extends Object_1 {
       }
       else i=i+1|0;
     return!c;
+  }
+  [Symbol.iterator](){
+    return IteratorOf(this.GetEnumerator());
   }
   constructor(i, init_2, equals, hash){
     if(i=="New"){
@@ -1560,14 +1567,8 @@ class HashSet extends Object_1 {
     this.hash=hash;
     this.data=new Map();
     this.count=0;
-    const e=Get(init_2);
-    try {
-      while(e.MoveNext())
-        this.add(e.Current);
-    }
-    finally {
-      if(typeof e=="object"&&isIDisposable(e))e.Dispose();
-    }
+    this.version=0;
+    for(const x of Each(init_2))this.add(x);
   }
 }
 function Some(Value){
@@ -1583,11 +1584,11 @@ function head_1(s){
   }
 }
 function initInfinite(f){
-  return{GetEnumerator:() => new T(0, null, (e) => {
+  return EnumerableOf(() => new T(0, null, (e) => {
     e.c=f(e.s);
     e.s=e.s+1|0;
     return true;
-  }, void 0)};
+  }, void 0));
 }
 function takeWhile(f, s){
   return Iterate(function*(){
@@ -1605,10 +1606,10 @@ function init_1(n, f){
   return take(n, initInfinite(f));
 }
 function unfold(f, s){
-  return{GetEnumerator:() => new T(s, null, (e) => {
+  return EnumerableOf(() => new T(s, null, (e) => {
     const m=f(e.s);
     return m==null?false:(e.c=m.$0[0],e.s=m.$0[1],true);
-  }, void 0)};
+  }, void 0));
 }
 function fold(f, x, s){
   let r=x;
@@ -1624,7 +1625,7 @@ function fold(f, x, s){
 }
 function take(n, s){
   n<0?nonNegative():void 0;
-  return{GetEnumerator:() => {
+  return EnumerableOf(() => {
     let e=Get(s);
     return new T(0, null, (o) => {
       o.s=o.s+1|0;
@@ -1637,7 +1638,7 @@ function take(n, s){
       const x=e;
       if(!Equals(x, null))x.Dispose();
     });
-  }};
+  });
 }
 function iter_1(p, s){
   const e=Get(s);
@@ -1650,12 +1651,12 @@ function iter_1(p, s){
   }
 }
 function map_1(f, s){
-  return{GetEnumerator:() => {
+  return EnumerableOf(() => {
     const en=Get(s);
     return new T(void 0, null, (e) => en.MoveNext()&&(e.c=f(en.Current),true), () => {
       en.Dispose();
     });
-  }};
+  });
 }
 function forall_1(p, s){
   return!exists_1((x) =>!p(x), s);
@@ -1749,32 +1750,6 @@ class Builder {
     });
   }
 }
-class T extends Object_1 {
-  s;
-  c;
-  n;
-  d;
-  e;
-  MoveNext(){
-    const m=this.n(this);
-    this.e=m?1:2;
-    return m;
-  }
-  get Current(){
-    return this.e===1?this.c:this.e===0?FailWith("Enumeration has not started. Call MoveNext."):FailWith("Enumeration already finished.");
-  }
-  Dispose(){
-    if(this.d)this.d(this);
-  }
-  constructor(s, c, n, d){
-    super();
-    this.s=s;
-    this.c=c;
-    this.n=n;
-    this.d=d;
-    this.e=0;
-  }
-}
 class Elt extends Doc {
   docNode_1;
   updates_1;
@@ -1845,8 +1820,8 @@ class TemplateHole extends Object_1 { }
 function alreadyAdded(){
   throw new ArgumentException("An item with the same key has already been added.", null, null);
 }
-function notPresent(){
-  throw new KeyNotFoundException(null);
+function notPresent(key){
+  throw new KeyNotFoundException("The given key '"+toStr(key)+"' was not present in the dictionary.");
 }
 function convertTextNode(n){
   let m=null;
@@ -1895,10 +1870,9 @@ function removeHolesExcept(instance, dontRemove){
   });
   foreachNotPreserved(instance, "[ws-attr-holes]", (e) => {
     const holeAttrs=SplitChars(e.getAttribute("ws-attr-holes"), [" "], 1);
-    for(let i=0, _2=holeAttrs.length-1|0;i<=_2;i++){
-      const attrName=get(holeAttrs, i);
+    for(const attrName of holeAttrs){
       const this_1=new RegExp(TextHoleRE(), "g");
-      e.setAttribute(attrName, e.getAttribute(attrName).replace(this_1, (_3, _4) => dontRemove.Contains(_4)?_3:""));
+      e.setAttribute(attrName, e.getAttribute(attrName).replace(this_1, (_2, _3) => dontRemove.Contains(_3)?_2:""));
     }
   });
 }
@@ -1943,21 +1917,16 @@ function mapHoles(t, mappings){
   });
   foreachNotPreserved(t, "[ws-attr-holes]", (e) => {
     const holeAttrs=SplitChars(e.getAttribute("ws-attr-holes"), [" "], 1);
-    for(let i=0, _2=holeAttrs.length-1|0;i<=_2;i++){
-      const attrName=get(holeAttrs, i);
-      e.setAttribute(attrName, fold((_3, _4) => {
-        const a=KeyValue(_4);
-        return _3.replace(new RegExp("\\${"+a[0]+"}", "ig"), "${"+a[1]+"}");
-      }, e.getAttribute(attrName), mappings));
-    }
+    for(const attrName of holeAttrs)e.setAttribute(attrName, fold((_2, _3) => {
+      const a=KeyValue(_3);
+      return _2.replace(new RegExp("\\${"+a[0]+"}", "ig"), "${"+a[1]+"}");
+    }, e.getAttribute(attrName), mappings));
   });
 }
 function fill(fillWith, p, n){
   while(true)
-    {
-      if(fillWith.hasChildNodes())n=p.insertBefore(fillWith.lastChild, n);
-      else return;
-    }
+    if(fillWith.hasChildNodes())n=p.insertBefore(fillWith.lastChild, n);
+    else return;
 }
 function convertAttrs(el){
   const attrs=el.attributes;
@@ -2028,6 +1997,9 @@ class KeyCollection extends Object_1 {
   d;
   GetEnumerator(){
     return Get(map_1((kvp) => kvp.K, this.d));
+  }
+  [Symbol.iterator](){
+    return IteratorOf(this.GetEnumerator());
   }
   constructor(d){
     super();
@@ -2458,6 +2430,79 @@ function FromContinuations(subscribe){
     });
   };
 }
+class BucketsEnumerator extends Object_1 {
+  buckets;
+  same;
+  version;
+  start;
+  entries;
+  hash;
+  items;
+  i;
+  current;
+  started;
+  hasCurrent;
+  MoveNext(){
+    if(this.version()!==this.start)throw new InvalidOperationException("Collection was modified; enumeration operation may not execute.", null);
+    let found=false;
+    let next=true;
+    while(next)
+      {
+        this.i=this.i+1|0;
+        if(this.i<this.items.length){
+          if(this.i===0){
+            this.current=get(this.items, 0);
+            found=true;
+          }
+          else {
+            const bucket=this.buckets.get(this.hash);
+            if(bucket!=null){
+              const m=tryFind((x) => this.same.apply(null, [x, get(this.items, this.i)]), bucket);
+              if(m==null){ }
+              else {
+                this.current=m.$0;
+                found=true;
+              }
+            }
+          }
+          next=!found;
+        }
+        else {
+          const entry=this.entries.next();
+          if(entry.done)next=false;
+          else {
+            this.hash=entry.value[0];
+            this.items=entry.value[1].slice();
+            this.i=-1;
+          }
+        }
+      }
+    this.started=true;
+    this.hasCurrent=found;
+    return found;
+  }
+  get Current(){
+    return this.hasCurrent?this.current:NoCurrent(this.started);
+  }
+  Dispose(){ }
+  constructor(buckets, same, version){
+    super();
+    this.buckets=buckets;
+    this.same=same;
+    this.version=version;
+    this.start=this.version();
+    this.entries=this.buckets.entries();
+    this.hash=0;
+    this.items=[];
+    this.i=0;
+    this.current=void 0;
+    this.started=false;
+    this.hasCurrent=false;
+  }
+}
+function NoCurrent(started){
+  return started?FailWith("Enumeration already finished."):FailWith("Enumeration has not started. Call MoveNext.");
+}
 function Int(){
   set_counter(counter()+1|0);
   return counter();
@@ -2520,7 +2565,7 @@ let _c_4=Lazy((_i) => class Client {
     this.StringListGet=(el) => {
       const selectedOptions=el.selectedOptions;
       const a=[];
-      for(const i of Iter_1(range(0, selectedOptions.length-1|0))){
+      for(const i of Each(range(0, selectedOptions.length-1|0))){
         const option=selectedOptions.item(i);
         a.push(option.value);
       }
@@ -2551,7 +2596,7 @@ let _c_4=Lazy((_i) => class Client {
     this.FileGetUnchecked=(el) => {
       const files=el.files;
       const a=[];
-      for(const i of Iter_1(range(0, files.length-1|0)))a.push(files.item(i));
+      for(const i of Each(range(0, files.length-1|0)))a.push(files.item(i));
       return Some(a);
     };
     const g_3=FileGetUnchecked();
@@ -3008,7 +3053,7 @@ function IsWhiteSpace(c){
 }
 function CreateUnchecked(y, mo, d, h, m, s, ms){
   const d_1=new Date(y, mo-1, d, h, m, s, ms);
-  if(y<99)d_1.setFullYear(y);
+  if(y<100)d_1.setFullYear(y);
   return d_1.getTime();
 }
 function TryParseTo(s, res){
@@ -3020,8 +3065,8 @@ function TryParse_1(s){
   return isNaN(d)?null:Some(d);
 }
 function TryParse_2(s, min, max_1, r){
-  const x=+s;
-  const ok=x===x-x%1&&x>=min&&x<=max_1;
+  const x=isInteger(s)?+s:NaN;
+  const ok=x>=min&&x<=max_1;
   r.set(ok?x:0);
   return ok;
 }
@@ -3071,6 +3116,9 @@ class CancellationTokenSource extends Object_1 {
     this.pending=null;
     this.r=[];
   }
+}
+function isInteger(s){
+  return(new RegExp("^[\\t-\\r ]*[+-]?\\d+[\\t-\\r ]*$")).test(s);
 }
 function Children(elem, delims){
   let n;
